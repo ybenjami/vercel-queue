@@ -1,0 +1,14 @@
+{
+  "functions": {
+    "app/api/queues/contentful/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "contentful-events",
+          "retryAfterSeconds": 10,
+          "maxDeliveries": 3
+        }
+      ]
+    }
+  }
+}

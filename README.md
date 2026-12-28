@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Contentful + Vercel Queues Lab
 
-## Getting Started
+## Purpose
 
-First, run the development server:
+A hands-on learning exercise demonstrating durable asynchronous
+event processing using Contentful, Next.js and Vercel Queues.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Architecture
+
+Contentful Entry.publish
+→ Next.js Webhook Endpoint
+→ Vercel Queue (contentful-events)
+→ Queue Consumer
+
+## Technology Stack
+
+- Next.js App Router
+- TypeScript
+- Contentful
+- Vercel Queues (@vercel/queue)
+
+No LLM, database or Workflow SDK is required.
+
+## Project Structure
+
+- `app/api/webhooks/contentful/route.ts` — Webhook and producer
+- `app/api/queues/contentful/route.ts` — Queue consumer
+- `types/types.ts` — Contentful payload types
+- `vercel.json` — Queue subscription and retry configuration
+
+## Configuration
+
+Set the following environment variable:
+
+```env
+CONTENTFUL_WEBHOOK_SECRET=<your-secret>
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Configure a Contentful webhook with:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Event: Entry.publish
+- Content type: FAQ
+- Payload: Default
+- Custom header: x-contentful-webhook-secret
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deployment
 
-## Learn More
+```bash
+npm install
+npx vercel link
+npx vercel env add CONTENTFUL_WEBHOOK_SECRET production
+npx vercel deploy --prod
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Failure and Recovery
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The consumer intentionally fails on the first delivery to
+demonstrate automatic message redelivery.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Retry delay: 10 seconds
+- Maximum delivery attempts: 3
+- Delivery semantics: At least once
 
-## Deploy on Vercel
+Verify redelivery by comparing the message ID and delivery count
+across consumer invocations.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Key Engineering Principles
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Authenticate webhook requests before processing.
+- Filter events at the source and validate at the destination.
+- Acknowledge upstream events only after successful enqueueing.
+- Allow consumer failures to propagate for automatic retries.
+- Design production consumers to be idempotent.
+- Use message identifiers to correlate processing attempts.
+
+## Production Considerations
+
+- Runtime payload validation
+- Producer and consumer idempotency
+- Poison message handling
+- Structured logging and monitoring
+- Payload minimization
